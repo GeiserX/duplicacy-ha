@@ -47,8 +47,8 @@ Duplicacy family: [duplicacy-exporter](https://github.com/GeiserX/duplicacy-expo
 **Disclosure.** The hosting and storage links below are affiliate links: if you sign up through them, the maintainer earns a commission at no extra cost to you.
 
 - [Hostinger VPS](https://www.hostinger.com/vps-hosting?REFERRALCODE=ZETQINFOOMAB): 20% off your first plan (code `ZETQINFOOMAB`) for a Linux VPS to run your backup and monitoring stack.
-- [Railway](https://railway.com?referralCode=QfZlHJ): $20 starter credit for managed Docker and Git hosting.
-- [pCloud](https://partner.pcloud.com/r/159820): encrypted cloud storage and WebDAV backup target (free 10 GB tier, lifetime and recurring plans).
+- [Railway](https://railway.com?referralCode=QfZlHJ): $20 referral credit on a paid plan for managed Docker and Git hosting.
+- [pCloud](https://partner.pcloud.com/r/159820): encrypted cloud storage and WebDAV backup target (up to 10 GB free, lifetime and recurring plans).
 
 See all active offers and ways to support GeiserX at [geiserx.github.io/referrals](https://geiserx.github.io/referrals/).
 
