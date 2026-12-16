@@ -39,6 +39,40 @@ def test_parse_labels_single() -> None:
     assert result == {"machine": "srv"}
 
 
+def test_parse_labels_escaped_chars() -> None:
+    """Test Prometheus label value unescaping (quotes, backslashes, newlines)."""
+    result = _parse_labels(r'snapshot_id="my \"docs\"",path="C:\\dir\\n_test",note="a\nb"')
+    assert result == {
+        "snapshot_id": 'my "docs"',
+        "path": r"C:\dir\n_test",
+        "note": "a\nb",
+    }
+
+
+def test_parse_metrics_label_with_closing_brace() -> None:
+    """Test label values containing a literal closing brace parse cleanly."""
+    text = 'duplicacy_backup_running{snapshot_id="dir{1}",storage_target="b2"} 1\n'
+    result = _parse_metrics(text)
+    assert ("dir{1}", "b2") in result
+    assert result[("dir{1}", "b2")]["duplicacy_backup_running"] == 1.0
+
+
+def test_parse_metrics_optional_timestamp() -> None:
+    """Test Prometheus lines with an optional millisecond sample timestamp."""
+    text = (
+        'duplicacy_backup_running{snapshot_id="docs",storage_target="b2"} 1 1704067200000\n'
+    )
+    result = _parse_metrics(text)
+    assert result[("docs", "b2")]["duplicacy_backup_running"] == 1.0
+
+
+@pytest.mark.parametrize("raw_val", ["NaN", "+Inf", "-Inf", "Inf"])
+def test_parse_metrics_skips_non_finite_values(raw_val: str) -> None:
+    """Test NaN and Inf values are ignored rather than propagating to HA."""
+    text = f'duplicacy_backup_last_duration_seconds{{snapshot_id="a",storage_target="b"}} {raw_val}\n'
+    assert _parse_metrics(text) == {}
+
+
 # ---------------------------------------------------------------------------
 # _parse_metrics
 # ---------------------------------------------------------------------------
