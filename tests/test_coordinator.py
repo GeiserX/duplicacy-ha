@@ -67,6 +67,12 @@ class TestCoordinatorInit:
         coordinator = DuplicacyCoordinator(_make_hass(), client)
         assert coordinator.update_interval == timedelta(seconds=DEFAULT_SCAN_INTERVAL)
 
+    def test_custom_scan_interval(self) -> None:
+        """Test custom scan_interval overrides the default."""
+        client = _make_client()
+        coordinator = DuplicacyCoordinator(_make_hass(), client, scan_interval=120)
+        assert coordinator.update_interval == timedelta(seconds=120)
+
     def test_passes_hass(self) -> None:
         """Test that hass is passed to the parent."""
         hass = _make_hass()

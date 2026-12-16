@@ -7,6 +7,13 @@
         "data": {
           "url": "Exporter URL"
         }
+      },
+      "reconfigure": {
+        "title": "Reconfigure Duplicacy Exporter",
+        "description": "Update the URL of your Duplicacy Prometheus exporter.",
+        "data": {
+          "url": "Exporter URL"
+        }
       }
     },
     "error": {
@@ -14,7 +21,19 @@
       "unknown": "An unexpected error occurred."
     },
     "abort": {
-      "already_configured": "This exporter is already configured."
+      "already_configured": "This exporter is already configured.",
+      "reconfigure_successful": "Exporter URL updated successfully."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Duplicacy Options",
+        "description": "Configure how often Home Assistant polls the Duplicacy exporter.",
+        "data": {
+          "scan_interval": "Polling interval (seconds)"
+        }
+      }
     }
   },
   "entity": {
@@ -27,6 +46,8 @@
       "bytes_new": { "name": "New bytes (last)" },
       "files_total": { "name": "Total files (last)" },
       "files_new": { "name": "New files (last)" },
+      "files_skipped": { "name": "Skipped files (last)" },
+      "directories_skipped": { "name": "Skipped directories (last)" },
       "exit_code": { "name": "Last exit code" },
       "revision": { "name": "Last revision" },
       "chunks_uploaded": { "name": "Chunks uploaded" },

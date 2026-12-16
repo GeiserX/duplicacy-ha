@@ -16,11 +16,11 @@ A Home Assistant custom integration that monitors [Duplicacy](https://duplicacy.
 ## Features
 
 - One Home Assistant device per backup job, keyed by snapshot ID and storage target.
-- Up to 21 sensors: the last run's summary, live speed and progress, cumulative bytes, prune, and storage size and revisions.
+- Up to 23 sensors: the last run's summary (including skipped files and directories), live speed and progress, cumulative bytes, prune, and storage size and revisions.
 - 2 binary sensors: backup running and prune running.
 - Works with both exporter modes, `log_tail` for the Duplicacy CLI and `webhook` for the Web UI.
-- Polls the exporter's `/metrics` every 30 seconds; the setup form checks `/health` first.
-- Config flow with one field, the exporter URL.
+- Polls the exporter's `/metrics` every 30 seconds by default (configurable in integration options); the setup and reconfigure forms check `/health` first.
+- Config flow with exporter URL, reconfigure flow, options flow, and diagnostics download.
 
 ## Quick start
 

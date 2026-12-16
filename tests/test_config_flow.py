@@ -8,8 +8,17 @@ import aiohttp
 import pytest
 
 from custom_components.duplicacy.api import DuplicacyApiClient, DuplicacyConnectionError
-from custom_components.duplicacy.config_flow import DuplicacyConfigFlow
-from custom_components.duplicacy.const import CONF_URL, DEFAULT_URL, DOMAIN
+from custom_components.duplicacy.config_flow import (
+    DuplicacyConfigFlow,
+    DuplicacyOptionsFlow,
+)
+from custom_components.duplicacy.const import (
+    CONF_SCAN_INTERVAL,
+    CONF_URL,
+    DEFAULT_SCAN_INTERVAL,
+    DEFAULT_URL,
+    DOMAIN,
+)
 
 
 # ---------------------------------------------------------------------------
@@ -184,6 +193,188 @@ class TestAsyncStepUser:
             )
 
         assert result["title"] == "Duplicacy (http://myhost:9750)"
+
+    @pytest.mark.asyncio
+    async def test_shows_error_when_health_check_returns_false(self) -> None:
+        """Test non-200 health check (False) shows cannot_connect instead of creating entry."""
+        flow = DuplicacyConfigFlow()
+        flow.hass = MagicMock()
+
+        mock_client = MagicMock()
+        mock_client.check_health = AsyncMock(return_value=False)
+
+        with patch(
+            "custom_components.duplicacy.config_flow.async_get_clientsession",
+            return_value=MagicMock(),
+        ), patch(
+            "custom_components.duplicacy.config_flow.DuplicacyApiClient",
+            return_value=mock_client,
+        ):
+            result = await flow.async_step_user(
+                user_input={CONF_URL: "http://wrong-service:8123"}
+            )
+
+        assert result["type"] == "form"
+        assert result["errors"]["base"] == "cannot_connect"
+
+    @pytest.mark.asyncio
+    async def test_trims_whitespace_around_url(self) -> None:
+        """Test leading/trailing whitespace around URL is trimmed."""
+        flow = DuplicacyConfigFlow()
+        flow.hass = MagicMock()
+
+        mock_client = MagicMock()
+        mock_client.check_health = AsyncMock(return_value=True)
+
+        with patch(
+            "custom_components.duplicacy.config_flow.async_get_clientsession",
+            return_value=MagicMock(),
+        ), patch(
+            "custom_components.duplicacy.config_flow.DuplicacyApiClient",
+            return_value=mock_client,
+        ):
+            result = await flow.async_step_user(
+                user_input={CONF_URL: "  http://host:9750/  "}
+            )
+
+        assert result["type"] == "create_entry"
+        assert result["data"][CONF_URL] == "http://host:9750"
+
+
+class TestAsyncStepReconfigure:
+    """Tests for the reconfigure config flow step."""
+
+    def _make_flow(self, current_url="http://old:9750"):
+        flow = DuplicacyConfigFlow()
+        entry = MagicMock()
+        entry.entry_id = "entry_1"
+        entry.unique_id = current_url
+        entry.data = {CONF_URL: current_url}
+        flow.context = {"entry_id": "entry_1"}
+        flow.hass = MagicMock()
+        flow.hass.config_entries.async_get_entry = MagicMock(return_value=entry)
+        flow.hass.config_entries.async_update_entry = MagicMock()
+        flow.hass.config_entries.async_reload = AsyncMock()
+        return flow, entry
+
+    @pytest.mark.asyncio
+    async def test_shows_form_with_current_url(self) -> None:
+        """Test reconfigure form is shown when user_input is None."""
+        flow, _ = self._make_flow()
+        result = await flow.async_step_reconfigure(user_input=None)
+        assert result["type"] == "form"
+        assert result["step_id"] == "reconfigure"
+        assert result["errors"] == {}
+
+    @pytest.mark.asyncio
+    async def test_updates_url_and_reloads_on_success(self) -> None:
+        """Test reconfigure updates entry data, unique_id, title and reloads."""
+        flow, entry = self._make_flow("http://old:9750")
+        mock_client = MagicMock()
+        mock_client.check_health = AsyncMock(return_value=True)
+
+        with patch(
+            "custom_components.duplicacy.config_flow.async_get_clientsession",
+            return_value=MagicMock(),
+        ), patch(
+            "custom_components.duplicacy.config_flow.DuplicacyApiClient",
+            return_value=mock_client,
+        ):
+            result = await flow.async_step_reconfigure(
+                user_input={CONF_URL: "http://new:9750/"}
+            )
+
+        assert result["type"] == "abort"
+        assert result["reason"] == "reconfigure_successful"
+        flow.hass.config_entries.async_update_entry.assert_called_once_with(
+            entry,
+            unique_id="http://new:9750",
+            title="Duplicacy (http://new:9750)",
+            data={CONF_URL: "http://new:9750"},
+        )
+        flow.hass.config_entries.async_reload.assert_awaited_once_with("entry_1")
+
+    @pytest.mark.asyncio
+    async def test_reconfigure_same_url_skips_unique_id_conflict(self) -> None:
+        """Test re-submitting the same URL succeeds without unique_id conflict."""
+        flow, _ = self._make_flow("http://same:9750")
+        flow.async_set_unique_id = AsyncMock()
+        mock_client = MagicMock()
+        mock_client.check_health = AsyncMock(return_value=True)
+
+        with patch(
+            "custom_components.duplicacy.config_flow.async_get_clientsession",
+            return_value=MagicMock(),
+        ), patch(
+            "custom_components.duplicacy.config_flow.DuplicacyApiClient",
+            return_value=mock_client,
+        ):
+            result = await flow.async_step_reconfigure(
+                user_input={CONF_URL: "http://same:9750"}
+            )
+
+        assert result["type"] == "abort"
+        assert result["reason"] == "reconfigure_successful"
+        flow.async_set_unique_id.assert_not_awaited()
+
+    @pytest.mark.asyncio
+    async def test_reconfigure_shows_error_on_unhealthy_target(self) -> None:
+        """Test reconfigure shows error when new URL fails health check."""
+        flow, _ = self._make_flow("http://old:9750")
+        mock_client = MagicMock()
+        mock_client.check_health = AsyncMock(return_value=False)
+
+        with patch(
+            "custom_components.duplicacy.config_flow.async_get_clientsession",
+            return_value=MagicMock(),
+        ), patch(
+            "custom_components.duplicacy.config_flow.DuplicacyApiClient",
+            return_value=mock_client,
+        ):
+            result = await flow.async_step_reconfigure(
+                user_input={CONF_URL: "http://bad:9750"}
+            )
+
+        assert result["type"] == "form"
+        assert result["step_id"] == "reconfigure"
+        assert result["errors"]["base"] == "cannot_connect"
+
+
+class TestOptionsFlow:
+    """Tests for DuplicacyOptionsFlow."""
+
+    def test_get_options_flow_returns_handler(self) -> None:
+        """Test async_get_options_flow returns a DuplicacyOptionsFlow."""
+        entry = MagicMock()
+        entry.options = {}
+        handler = DuplicacyConfigFlow.async_get_options_flow(entry)
+        assert isinstance(handler, DuplicacyOptionsFlow)
+
+    @pytest.mark.asyncio
+    async def test_options_shows_form_with_default(self) -> None:
+        """Test options flow shows init form when user_input is None."""
+        entry = MagicMock()
+        entry.options = {}
+        flow = DuplicacyOptionsFlow(entry)
+
+        result = await flow.async_step_init(user_input=None)
+
+        assert result["type"] == "form"
+        assert result["step_id"] == "init"
+        validated = result["data_schema"]({})
+        assert validated[CONF_SCAN_INTERVAL] == DEFAULT_SCAN_INTERVAL
+
+    @pytest.mark.asyncio
+    async def test_options_saves_scan_interval(self) -> None:
+        """Test options flow creates entry with submitted scan_interval."""
+        entry = MagicMock()
+        entry.options = {CONF_SCAN_INTERVAL: 60}
+        flow = DuplicacyOptionsFlow(entry)
+
+        result = await flow.async_step_init(user_input={CONF_SCAN_INTERVAL: 120})
+
+        assert result["type"] == "create_entry"
+        assert result["data"] == {CONF_SCAN_INTERVAL: 120}
 
 
 # ---------------------------------------------------------------------------
