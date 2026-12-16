@@ -18,12 +18,17 @@ _LOGGER = logging.getLogger(__name__)
 class DuplicacyCoordinator(DataUpdateCoordinator[dict[MetricKey, dict[str, Any]]]):
     """Coordinator that polls the Duplicacy Prometheus exporter."""
 
-    def __init__(self, hass: HomeAssistant, client: DuplicacyApiClient) -> None:
+    def __init__(
+        self,
+        hass: HomeAssistant,
+        client: DuplicacyApiClient,
+        scan_interval: int = DEFAULT_SCAN_INTERVAL,
+    ) -> None:
         super().__init__(
             hass,
             _LOGGER,
             name=DOMAIN,
-            update_interval=timedelta(seconds=DEFAULT_SCAN_INTERVAL),
+            update_interval=timedelta(seconds=scan_interval),
         )
         self.client = client
 

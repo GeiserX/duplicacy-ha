@@ -2,8 +2,9 @@
 
 ## Sensors
 
-Each backup device gets these 21 sensors, each one once the exporter reports its metric. The last six
-need exporter 0.5.0 or later; the storage ones also need its storage poller.
+Each backup device gets these 23 sensors, each one once the exporter reports its metric. The storage
+and revision sensors need exporter 0.5.0 or later (and its storage poller for storage/revision counts);
+the skipped files and directories sensors need exporter 0.7.0 or later in `log_tail` mode.
 
 | Entity | Description | Unit | Device Class |
 |--------|-------------|------|--------------|
@@ -15,6 +16,8 @@ need exporter 0.5.0 or later; the storage ones also need its storage poller.
 | New bytes (last) | New bytes detected in the last backup | bytes | Data Size |
 | Total files (last) | Number of files processed in the last backup | - | - |
 | New files (last) | Number of new files in the last backup | - | - |
+| Skipped files (last) | Files left out due to read/access errors (log mode; Duplicacy still exits 0) | - | - |
+| Skipped directories (last) | Directories left out due to read/access errors (log mode; Duplicacy still exits 0) | - | - |
 | Last exit code | Exit code of the last backup (0 = success, 1 = failure) | - | - |
 | Last revision | Revision number of the last backup | - | - |
 | Chunks uploaded | Chunks currently being uploaded | - | - |

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import re
 from typing import Any
 
@@ -20,14 +21,26 @@ MetricKey = tuple[str, str]  # (snapshot_id, storage_target)
 
 _METRIC_LINE_RE = re.compile(
     r'^(?P<name>[a-zA-Z_:][a-zA-Z0-9_:]*)'
-    r'(?:\{(?P<labels>[^}]*)\})?\s+'
-    r'(?P<value>\S+)$'
+    r'(?:\{(?P<labels>(?:[^"}\\]|"(?:\\.|[^"\\])*")*)\})?\s+'
+    r'(?P<value>\S+)(?:\s+\d+)?$'
 )
-_LABEL_RE = re.compile(r'(\w+)="([^"]*)"')
+_LABEL_RE = re.compile(r'(\w+)="((?:\\.|[^"\\])*)"')
+
+
+_LABEL_UNESCAPE_RE = re.compile(r'\\([\\"n])')
+_LABEL_UNESCAPE_MAP = {"\\": "\\", '"': '"', "n": "\n"}
+
+
+def _unescape_label_value(raw: str) -> str:
+    """Unescape Prometheus text format label values (\\\\, \\", \\n) in one pass."""
+    return _LABEL_UNESCAPE_RE.sub(lambda m: _LABEL_UNESCAPE_MAP[m.group(1)], raw)
 
 
 def _parse_labels(raw: str) -> dict[str, str]:
-    return dict(_LABEL_RE.findall(raw))
+    return {
+        key: _unescape_label_value(val)
+        for key, val in _LABEL_RE.findall(raw)
+    }
 
 
 def _parse_metrics(text: str) -> dict[MetricKey, dict[str, Any]]:
@@ -57,6 +70,8 @@ def _parse_metrics(text: str) -> dict[MetricKey, dict[str, Any]]:
             value = float(match.group("value"))
         except ValueError:
             continue
+        if not math.isfinite(value):
+            continue
 
         snapshot_id = labels.get("snapshot_id", "")
         storage_target = labels.get("storage_target", "")
@@ -64,8 +79,7 @@ def _parse_metrics(text: str) -> dict[MetricKey, dict[str, Any]]:
 
         # Prune and storage metrics lack snapshot_id — defer and fan out later
         if not snapshot_id and (
-            name.startswith("duplicacy_prune_")
-            or name.startswith("duplicacy_storage_")
+            name.startswith(("duplicacy_prune_", "duplicacy_storage_"))
         ):
             deferred_by_storage.setdefault(storage_target, {})[name] = value
             continue

@@ -46,3 +46,8 @@ class DuplicacyEntity(CoordinatorEntity[DuplicacyCoordinator]):
         if self.coordinator.data is None:
             return None
         return self.coordinator.data.get(self._key)
+
+    @property
+    def available(self) -> bool:
+        """Return True if coordinator succeeded and this backup is still reported."""
+        return super().available and self._metrics is not None

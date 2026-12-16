@@ -11,6 +11,7 @@ from custom_components.duplicacy.sensor import (
     SENSOR_DESCRIPTIONS,
     DuplicacySensor,
     DuplicacySensorDescription,
+    _as_int,
     _ratio_to_percent,
     _timestamp_from_unix,
     async_setup_entry,
@@ -81,13 +82,24 @@ def test_ratio_to_percent_precision() -> None:
     assert _ratio_to_percent(0.33333) == 33.33
 
 
+def test_as_int_valid() -> None:
+    """Test converting float metric to int."""
+    assert _as_int(42.0) == 42
+    assert type(_as_int(42.0)) is int
+
+
+def test_as_int_none() -> None:
+    """Test None returns None."""
+    assert _as_int(None) is None
+
+
 # ---------------------------------------------------------------------------
 # DuplicacySensorDescription
 # ---------------------------------------------------------------------------
 
 def test_sensor_descriptions_count() -> None:
-    """Test that all 21 sensor descriptions are defined."""
-    assert len(SENSOR_DESCRIPTIONS) == 21
+    """Test that all 23 sensor descriptions are defined."""
+    assert len(SENSOR_DESCRIPTIONS) == 23
 
 
 def test_sensor_descriptions_unique_keys() -> None:
@@ -344,6 +356,69 @@ class TestDuplicacySensor:
         assert snapshot_rev.metric == "duplicacy_snapshot_last_revision"
         assert backup_rev.metric != snapshot_rev.metric
 
+    def test_exit_code_returns_int(self) -> None:
+        """Test exit_code native_value is an int (matches HA state '0'/'1')."""
+        coordinator = _make_coordinator(MOCK_METRICS_PARSED)
+        desc = next(d for d in SENSOR_DESCRIPTIONS if d.key == "exit_code")
+        sensor = _make_sensor(coordinator, ("documents", "b2"), "e1", desc)
+
+        val = sensor.native_value
+        assert val == 0
+        assert type(val) is int
+
+    def test_files_skipped_value_and_icons(self) -> None:
+        """Test files_skipped sensor value and dynamic alert icon."""
+        desc = next(d for d in SENSOR_DESCRIPTIONS if d.key == "files_skipped")
+
+        coord_ok = _make_coordinator(MOCK_METRICS_PARSED)
+        sensor_ok = _make_sensor(coord_ok, ("documents", "b2"), "e1", desc)
+        assert sensor_ok.native_value == 0
+        assert type(sensor_ok.native_value) is int
+        assert sensor_ok.icon == "mdi:file-check"
+
+        coord_warn = _make_coordinator(
+            {("documents", "b2"): {"duplicacy_backup_last_files_skipped": 3.0}}
+        )
+        sensor_warn = _make_sensor(coord_warn, ("documents", "b2"), "e1", desc)
+        assert sensor_warn.native_value == 3
+        assert sensor_warn.icon == "mdi:file-alert"
+
+    def test_directories_skipped_value_and_icons(self) -> None:
+        """Test directories_skipped sensor value and dynamic alert icon."""
+        desc = next(d for d in SENSOR_DESCRIPTIONS if d.key == "directories_skipped")
+
+        coord_ok = _make_coordinator(MOCK_METRICS_PARSED)
+        sensor_ok = _make_sensor(coord_ok, ("documents", "b2"), "e1", desc)
+        assert sensor_ok.native_value == 0
+        assert type(sensor_ok.native_value) is int
+        assert sensor_ok.icon == "mdi:folder-check"
+
+        coord_warn = _make_coordinator(
+            {("documents", "b2"): {"duplicacy_backup_last_directories_skipped": 2.0}}
+        )
+        sensor_warn = _make_sensor(coord_warn, ("documents", "b2"), "e1", desc)
+        assert sensor_warn.native_value == 2
+        assert sensor_warn.icon == "mdi:folder-alert"
+
+    def test_translations_match_all_descriptions(self) -> None:
+        """Test strings.json and translations/en.json stay in sync and cover all entities."""
+        import json
+        from pathlib import Path
+        from custom_components.duplicacy.binary_sensor import BINARY_SENSOR_DESCRIPTIONS
+
+        base = Path(__file__).resolve().parent.parent / "custom_components" / "duplicacy"
+        strings = json.loads((base / "strings.json").read_text())
+        en = json.loads((base / "translations" / "en.json").read_text())
+        assert strings == en
+
+        sensor_keys = set(strings["entity"]["sensor"].keys())
+        for desc in SENSOR_DESCRIPTIONS:
+            assert desc.translation_key in sensor_keys
+
+        bs_keys = set(strings["entity"]["binary_sensor"].keys())
+        for desc in BINARY_SENSOR_DESCRIPTIONS:
+            assert desc.translation_key in bs_keys
+
 
 # ---------------------------------------------------------------------------
 # async_setup_entry
@@ -368,8 +443,8 @@ class TestAsyncSetupEntry:
         await async_setup_entry(hass, entry, async_add_entities)
 
         async_add_entities.assert_called_once()
-        # All 21 sensor descriptions should match since mock has all metrics
-        assert len(added) == 21
+        # All 23 sensor descriptions should match since mock has all metrics
+        assert len(added) == 23
 
     @pytest.mark.asyncio
     async def test_skips_missing_metrics(self) -> None:
