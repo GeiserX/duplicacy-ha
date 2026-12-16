@@ -14,7 +14,12 @@ from homeassistant.components.sensor import (
     SensorStateClass,
 )
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import UnitOfInformation, UnitOfTime
+from homeassistant.const import (
+    PERCENTAGE,
+    UnitOfDataRate,
+    UnitOfInformation,
+    UnitOfTime,
+)
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
@@ -34,6 +39,12 @@ def _ratio_to_percent(value: float | None) -> float | None:
     if value is None:
         return None
     return round(value * 100, 2)
+
+
+def _as_int(value: float | None) -> int | None:
+    if value is None:
+        return None
+    return int(value)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -58,6 +69,7 @@ SENSOR_DESCRIPTIONS: tuple[DuplicacySensorDescription, ...] = (
         metric="duplicacy_backup_last_duration_seconds",
         device_class=SensorDeviceClass.DURATION,
         native_unit_of_measurement=UnitOfTime.SECONDS,
+        state_class=SensorStateClass.MEASUREMENT,
         suggested_display_precision=0,
     ),
     DuplicacySensorDescription(
@@ -65,7 +77,8 @@ SENSOR_DESCRIPTIONS: tuple[DuplicacySensorDescription, ...] = (
         translation_key="speed",
         metric="duplicacy_backup_speed_bytes_per_second",
         device_class=SensorDeviceClass.DATA_RATE,
-        native_unit_of_measurement="B/s",
+        native_unit_of_measurement=UnitOfDataRate.BYTES_PER_SECOND,
+        state_class=SensorStateClass.MEASUREMENT,
         suggested_display_precision=1,
         icon="mdi:speedometer",
     ),
@@ -73,7 +86,8 @@ SENSOR_DESCRIPTIONS: tuple[DuplicacySensorDescription, ...] = (
         key="progress",
         translation_key="progress",
         metric="duplicacy_backup_progress_ratio",
-        native_unit_of_measurement="%",
+        native_unit_of_measurement=PERCENTAGE,
+        state_class=SensorStateClass.MEASUREMENT,
         icon="mdi:progress-clock",
         suggested_display_precision=1,
         value_fn=_ratio_to_percent,
@@ -84,6 +98,7 @@ SENSOR_DESCRIPTIONS: tuple[DuplicacySensorDescription, ...] = (
         metric="duplicacy_backup_last_bytes_uploaded",
         device_class=SensorDeviceClass.DATA_SIZE,
         native_unit_of_measurement=UnitOfInformation.BYTES,
+        state_class=SensorStateClass.MEASUREMENT,
     ),
     DuplicacySensorDescription(
         key="bytes_new",
@@ -91,48 +106,77 @@ SENSOR_DESCRIPTIONS: tuple[DuplicacySensorDescription, ...] = (
         metric="duplicacy_backup_last_bytes_new",
         device_class=SensorDeviceClass.DATA_SIZE,
         native_unit_of_measurement=UnitOfInformation.BYTES,
+        state_class=SensorStateClass.MEASUREMENT,
     ),
     DuplicacySensorDescription(
         key="files_total",
         translation_key="files_total",
         metric="duplicacy_backup_last_files_total",
+        state_class=SensorStateClass.MEASUREMENT,
         icon="mdi:file-multiple",
+        value_fn=_as_int,
     ),
     DuplicacySensorDescription(
         key="files_new",
         translation_key="files_new",
         metric="duplicacy_backup_last_files_new",
+        state_class=SensorStateClass.MEASUREMENT,
         icon="mdi:file-plus",
+        value_fn=_as_int,
+    ),
+    DuplicacySensorDescription(
+        key="files_skipped",
+        translation_key="files_skipped",
+        metric="duplicacy_backup_last_files_skipped",
+        state_class=SensorStateClass.MEASUREMENT,
+        icon="mdi:file-check",
+        value_fn=_as_int,
+    ),
+    DuplicacySensorDescription(
+        key="directories_skipped",
+        translation_key="directories_skipped",
+        metric="duplicacy_backup_last_directories_skipped",
+        state_class=SensorStateClass.MEASUREMENT,
+        icon="mdi:folder-check",
+        value_fn=_as_int,
     ),
     DuplicacySensorDescription(
         key="exit_code",
         translation_key="exit_code",
         metric="duplicacy_backup_last_exit_code",
         icon="mdi:check-circle",
+        value_fn=_as_int,
     ),
     DuplicacySensorDescription(
         key="revision",
         translation_key="revision",
         metric="duplicacy_backup_last_revision",
         icon="mdi:counter",
+        value_fn=_as_int,
     ),
     DuplicacySensorDescription(
         key="chunks_uploaded",
         translation_key="chunks_uploaded",
         metric="duplicacy_backup_chunks_uploaded",
+        state_class=SensorStateClass.MEASUREMENT,
         icon="mdi:upload",
+        value_fn=_as_int,
     ),
     DuplicacySensorDescription(
         key="chunks_skipped",
         translation_key="chunks_skipped",
         metric="duplicacy_backup_chunks_skipped",
+        state_class=SensorStateClass.MEASUREMENT,
         icon="mdi:skip-next",
+        value_fn=_as_int,
     ),
     DuplicacySensorDescription(
         key="chunks_new",
         translation_key="chunks_new",
         metric="duplicacy_backup_last_chunks_new",
+        state_class=SensorStateClass.MEASUREMENT,
         icon="mdi:package-variant",
+        value_fn=_as_int,
     ),
     DuplicacySensorDescription(
         key="bytes_uploaded_total",
@@ -155,6 +199,7 @@ SENSOR_DESCRIPTIONS: tuple[DuplicacySensorDescription, ...] = (
         metric="duplicacy_backup_last_files_size_bytes",
         device_class=SensorDeviceClass.DATA_SIZE,
         native_unit_of_measurement=UnitOfInformation.BYTES,
+        state_class=SensorStateClass.MEASUREMENT,
     ),
     DuplicacySensorDescription(
         key="chunks_size",
@@ -162,6 +207,7 @@ SENSOR_DESCRIPTIONS: tuple[DuplicacySensorDescription, ...] = (
         metric="duplicacy_backup_last_chunks_size_bytes",
         device_class=SensorDeviceClass.DATA_SIZE,
         native_unit_of_measurement=UnitOfInformation.BYTES,
+        state_class=SensorStateClass.MEASUREMENT,
     ),
     DuplicacySensorDescription(
         key="storage_size",
@@ -169,24 +215,30 @@ SENSOR_DESCRIPTIONS: tuple[DuplicacySensorDescription, ...] = (
         metric="duplicacy_storage_total_size_bytes",
         device_class=SensorDeviceClass.DATA_SIZE,
         native_unit_of_measurement=UnitOfInformation.BYTES,
+        state_class=SensorStateClass.MEASUREMENT,
     ),
     DuplicacySensorDescription(
         key="storage_chunks",
         translation_key="storage_chunks",
         metric="duplicacy_storage_total_chunks",
+        state_class=SensorStateClass.MEASUREMENT,
         icon="mdi:package-variant",
+        value_fn=_as_int,
     ),
     DuplicacySensorDescription(
         key="revisions",
         translation_key="revisions",
         metric="duplicacy_snapshot_revisions",
+        state_class=SensorStateClass.MEASUREMENT,
         icon="mdi:history",
+        value_fn=_as_int,
     ),
     DuplicacySensorDescription(
         key="last_revision_total",
         translation_key="last_revision_total",
         metric="duplicacy_snapshot_last_revision",
         icon="mdi:counter",
+        value_fn=_as_int,
     ),
 )
 
@@ -246,9 +298,20 @@ class DuplicacySensor(DuplicacyEntity, SensorEntity):
 
     @property
     def icon(self) -> str | None:
-        if self.entity_description.key == "exit_code":
+        key = self.entity_description.key
+        if key == "exit_code":
             metrics = self._metrics
             if metrics and metrics.get(self.entity_description.metric, 0) != 0:
                 return "mdi:alert-circle"
             return "mdi:check-circle"
+        if key == "files_skipped":
+            metrics = self._metrics
+            if metrics and metrics.get(self.entity_description.metric, 0) > 0:
+                return "mdi:file-alert"
+            return "mdi:file-check"
+        if key == "directories_skipped":
+            metrics = self._metrics
+            if metrics and metrics.get(self.entity_description.metric, 0) > 0:
+                return "mdi:folder-alert"
+            return "mdi:folder-check"
         return self.entity_description.icon

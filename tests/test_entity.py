@@ -10,10 +10,11 @@ from custom_components.duplicacy.const import DOMAIN
 from .conftest import MOCK_METRICS_PARSED
 
 
-def _make_coordinator(data=None):
+def _make_coordinator(data=None, last_update_success=True):
     """Create a mock coordinator with the given data."""
     coordinator = MagicMock()
     coordinator.data = data
+    coordinator.last_update_success = last_update_success
     return coordinator
 
 
@@ -106,3 +107,27 @@ class TestDuplicacyEntity:
 
         info = entity._attr_device_info
         assert info["name"] == "Duplicacy backup"
+
+    def test_available_true_when_coordinator_ok_and_key_present(self) -> None:
+        """Test available is True when coordinator succeeded and backup exists."""
+        coordinator = _make_coordinator(MOCK_METRICS_PARSED, last_update_success=True)
+        entity = DuplicacyEntity(coordinator, ("documents", "b2"), "eid")
+        assert entity.available is True
+
+    def test_available_false_when_coordinator_failed(self) -> None:
+        """Test available is False when coordinator last_update_success is False."""
+        coordinator = _make_coordinator(MOCK_METRICS_PARSED, last_update_success=False)
+        entity = DuplicacyEntity(coordinator, ("documents", "b2"), "eid")
+        assert entity.available is False
+
+    def test_available_false_when_key_missing(self) -> None:
+        """Test available is False when backup key disappears from metrics."""
+        coordinator = _make_coordinator(MOCK_METRICS_PARSED, last_update_success=True)
+        entity = DuplicacyEntity(coordinator, ("missing", "b2"), "eid")
+        assert entity.available is False
+
+    def test_available_false_when_data_is_none(self) -> None:
+        """Test available is False when coordinator data is None."""
+        coordinator = _make_coordinator(None, last_update_success=True)
+        entity = DuplicacyEntity(coordinator, ("documents", "b2"), "eid")
+        assert entity.available is False

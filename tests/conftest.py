@@ -37,6 +37,9 @@ def _make_ha_mocks():
     const.Platform.SENSOR = "sensor"
     const.Platform.BINARY_SENSOR = "binary_sensor"
     const.EntityCategory = MagicMock()
+    const.PERCENTAGE = "%"
+    const.UnitOfDataRate = MagicMock()
+    const.UnitOfDataRate.BYTES_PER_SECOND = "B/s"
     const.UnitOfInformation = MagicMock()
     const.UnitOfInformation.BYTES = "B"
     const.UnitOfTime = MagicMock()
@@ -70,7 +73,22 @@ def _make_ha_mocks():
         def async_create_entry(self, *, title, data):
             return _ConfigFlowResult(type="create_entry", title=title, data=data)
 
+        def async_abort(self, *, reason):
+            return _ConfigFlowResult(type="abort", reason=reason)
+
+    class _OptionsFlow:
+        """Minimal stand-in for OptionsFlow."""
+
+        def async_show_form(self, *, step_id, data_schema, errors=None):
+            return _ConfigFlowResult(
+                type="form", step_id=step_id, data_schema=data_schema, errors=errors or {}
+            )
+
+        def async_create_entry(self, *, title, data):
+            return _ConfigFlowResult(type="create_entry", title=title, data=data)
+
     config_entries_mod.ConfigFlow = _ConfigFlow
+    config_entries_mod.OptionsFlow = _OptionsFlow
     config_entries_mod.ConfigEntry = MagicMock()
     config_entries_mod.ConfigFlowResult = _ConfigFlowResult
     mods["homeassistant.config_entries"] = config_entries_mod
@@ -98,6 +116,10 @@ def _make_ha_mocks():
 
         def __init__(self, coordinator):
             self.coordinator = coordinator
+
+        @property
+        def available(self) -> bool:
+            return bool(self.coordinator.last_update_success)
 
     class _FakeDataUpdateCoordinator:
         """Minimal stand-in for DataUpdateCoordinator."""
@@ -137,6 +159,7 @@ def _make_ha_mocks():
     sensor_mod.SensorDeviceClass.DATA_RATE = "data_rate"
     sensor_mod.SensorDeviceClass.DATA_SIZE = "data_size"
     sensor_mod.SensorStateClass = MagicMock()
+    sensor_mod.SensorStateClass.MEASUREMENT = "measurement"
     sensor_mod.SensorStateClass.TOTAL_INCREASING = "total_increasing"
 
     from dataclasses import dataclass, field
@@ -241,6 +264,12 @@ duplicacy_backup_last_files_total{snapshot_id="documents",storage_target="b2",ma
 # HELP duplicacy_backup_last_files_new New files last backup
 # TYPE duplicacy_backup_last_files_new gauge
 duplicacy_backup_last_files_new{snapshot_id="documents",storage_target="b2",machine="server1"} 25
+# HELP duplicacy_backup_last_files_skipped Skipped files last backup
+# TYPE duplicacy_backup_last_files_skipped gauge
+duplicacy_backup_last_files_skipped{snapshot_id="documents",storage_target="b2",machine="server1"} 0
+# HELP duplicacy_backup_last_directories_skipped Skipped directories last backup
+# TYPE duplicacy_backup_last_directories_skipped gauge
+duplicacy_backup_last_directories_skipped{snapshot_id="documents",storage_target="b2",machine="server1"} 0
 # HELP duplicacy_backup_last_revision Last revision number
 # TYPE duplicacy_backup_last_revision gauge
 duplicacy_backup_last_revision{snapshot_id="documents",storage_target="b2",machine="server1"} 42
@@ -293,6 +322,8 @@ MOCK_METRICS_PARSED = {
         "duplicacy_backup_last_bytes_new": 52428800.0,
         "duplicacy_backup_last_files_total": 1500.0,
         "duplicacy_backup_last_files_new": 25.0,
+        "duplicacy_backup_last_files_skipped": 0.0,
+        "duplicacy_backup_last_directories_skipped": 0.0,
         "duplicacy_backup_last_revision": 42.0,
         "duplicacy_backup_chunks_uploaded": 100.0,
         "duplicacy_backup_chunks_skipped": 50.0,
